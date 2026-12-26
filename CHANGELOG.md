@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-26
 
 ### Added
 
@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`POST /generate-colors-from-prompts`**: errors no longer expose the message returned by Mistral AI
+- Updated `@yelbolt/engine-ui-color-palette` to `^1.12.3`, and the vulnerable dependencies that have a compatible fix
 
 ## [1.1.1] - 2026-11-16
 
