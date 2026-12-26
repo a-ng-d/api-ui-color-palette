@@ -1,4 +1,5 @@
 import { Mistral } from '@mistralai/mistralai'
+import type { ReasoningEffort } from '@mistralai/mistralai/models/components'
 
 export interface MistralColor {
   name: string
@@ -46,6 +47,15 @@ export const parsePalette = (rawText: string): MistralColorPalette => {
   return palette
 }
 
+const isRefused = (error: unknown): boolean => (error as { statusCode?: number } | null)?.statusCode === 400
+
+// Hidden reasoning depends on the model, not on the palette: it is not reported as consumed
+const getReasoningTokens = (usage: Record<string, unknown> | undefined): number => {
+  const details = (usage?.completion_tokens_details ?? usage?.completionTokensDetails) as Record<string, unknown> | undefined
+  const tokens = Number(details?.reasoning_tokens ?? details?.reasoningTokens ?? 0)
+  return Number.isFinite(tokens) ? tokens : 0
+}
+
 export const generateColorsFromPrompt = async (
   apiKey: string,
   agentId: string,
@@ -53,18 +63,35 @@ export const generateColorsFromPrompt = async (
 ): Promise<{ palette: MistralColorPalette; usage: MistralUsage }> => {
   const mistral = new Mistral({ apiKey })
 
-  const result = await mistral.agents.complete(
-    {
-      agentId,
-      messages: [
-        {
-          role: 'user',
-          content: `You are an expert in design and color theory. Generate a 5-color palette for "${userPrompt}".`,
-        },
-      ],
-    },
-    { timeoutMs: MISTRAL_TIMEOUT_MS },
-  )
+  const complete = (reasoningEffort?: string) =>
+    mistral.agents.complete(
+      {
+        agentId,
+        messages: [
+          {
+            role: 'user',
+            content: `You are an expert in design and color theory. Generate a 5-color palette for "${userPrompt}".`,
+          },
+        ],
+        ...(reasoningEffort ? { reasoningEffort: reasoningEffort as ReasoningEffort } : {}),
+      },
+      { timeoutMs: MISTRAL_TIMEOUT_MS },
+    )
+
+  let result: Awaited<ReturnType<typeof complete>> | undefined
+
+  // Models do not accept the same levels, and refuse the others with a 400:
+  // use the lowest one that the model of the agent supports
+  for (const reasoningEffort of ['none', 'low']) {
+    try {
+      result = await complete(reasoningEffort)
+      break
+    } catch (error) {
+      if (!isRefused(error)) throw error
+    }
+  }
+
+  result ??= await complete()
 
   const content = result.choices[0]?.message?.content
 
@@ -76,7 +103,7 @@ export const generateColorsFromPrompt = async (
     palette: parsePalette(rawText),
     usage: {
       promptTokens: result.usage?.promptTokens ?? 0,
-      completionTokens: result.usage?.completionTokens ?? 0,
+      completionTokens: Math.max(0, (result.usage?.completionTokens ?? 0) - getReasoningTokens(result.usage)),
     },
   }
 }

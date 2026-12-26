@@ -549,7 +549,7 @@ components:
 
     MistralUsage:
       type: object
-      description: Tokens consumed by the generation.
+      description: Tokens consumed by the generation, without the hidden reasoning of the model.
       required: [promptTokens, completionTokens]
       properties:
         promptTokens:

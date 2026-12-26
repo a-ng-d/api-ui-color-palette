@@ -270,6 +270,23 @@ describe('POST /generate-colors-from-prompts', () => {
     expect(await res.json()).toEqual({ ...palette, usage: { promptTokens: 40, completionTokens: 300 } })
   })
 
+  it('does not report hidden reasoning as consumed', async () => {
+    mockComplete.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(palette) } }],
+      usage: { promptTokens: 40, completionTokens: 3700, completion_tokens_details: { reasoning_tokens: 3400 } },
+    })
+    const data = (await (await generate({ prompt: 'ocean' }, '10.0.0.8')).json()) as { usage: unknown }
+    expect(data.usage).toEqual({ promptTokens: 40, completionTokens: 300 })
+  })
+
+  it('uses the lowest reasoning level that the model accepts', async () => {
+    mockComplete.mockClear()
+    mockComplete.mockRejectedValueOnce(Object.assign(new Error('unsupported'), { statusCode: 400 }))
+    reply(JSON.stringify(palette))
+    expect((await generate({ prompt: 'ocean' }, '10.0.0.9')).status).toBe(200)
+    expect(mockComplete.mock.calls.map(([request]) => request.reasoningEffort)).toEqual(['none', 'low'])
+  })
+
   it('rejects missing, blank, non-text, too long and malformed prompts', async () => {
     mockComplete.mockClear()
     for (const body of [{}, { prompt: '  ' }, { prompt: 12 }, { prompt: 'a'.repeat(2001) }, 'null', '{'])
