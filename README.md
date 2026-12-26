@@ -94,6 +94,7 @@ npm run deploy     # Deploy to Cloudflare
 | Variable                  | Description                            |
 | ------------------------- | -------------------------------------- |
 | `MISTRAL_API_KEY`         | Mistral AI API key                     |
+| `MISTRAL_AGENT_ID`        | Mistral AI agent that generates colors |
 | `SUPABASE_URL`            | Supabase project URL                   |
 | `SUPABASE_ANON_KEY`       | Supabase anonymous key                 |
 | `SUPABASE_PALETTES_TABLE` | Palettes table name                    |

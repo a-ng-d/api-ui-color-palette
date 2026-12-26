@@ -40,6 +40,13 @@ vi.mock('./supabase', () => ({
   verifyToken: vi.fn().mockResolvedValue({ id: 'test-user-id', email: 'test@test.com' }),
 }))
 
+const mockComplete = vi.fn()
+vi.mock('@mistralai/mistralai', () => ({
+  Mistral: class {
+    agents = { complete: mockComplete }
+  },
+}))
+
 import worker from './worker'
 
 type Env = Parameters<typeof worker.fetch>[1]
@@ -233,6 +240,75 @@ describe('DELETE /unpublish-palette/:id', () => {
     expect(res.status).toBe(200)
     const data = (await res.json()) as { palette_id: string }
     expect(data.palette_id).toBe('test-id')
+  })
+})
+
+// ─── AI ───────────────────────────────────────────────────────────────────────
+
+describe('POST /generate-colors-from-prompts', () => {
+  const color = { name: 'Blue', hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } }
+  const palette = { primary: color, text: color, success: color, warning: color, alert: color }
+
+  const generate = (body: unknown, ip: string, testEnv = env) =>
+    worker.fetch(
+      new Request('http://localhost/v1/generate-colors-from-prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      }),
+      testEnv,
+      ctx,
+    )
+
+  const reply = (content: string) =>
+    mockComplete.mockResolvedValue({ choices: [{ message: { content } }], usage: { promptTokens: 40, completionTokens: 300 } })
+
+  it('returns the five colors with the tokens consumed', async () => {
+    reply('```json\n' + JSON.stringify(palette) + '\n```')
+    const res = await generate({ prompt: 'ocean' }, '10.0.0.1')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ...palette, usage: { promptTokens: 40, completionTokens: 300 } })
+  })
+
+  it('rejects missing, blank, non-text, too long and malformed prompts', async () => {
+    mockComplete.mockClear()
+    for (const body of [{}, { prompt: '  ' }, { prompt: 12 }, { prompt: 'a'.repeat(2001) }, 'null', '{'])
+      expect((await generate(body, '10.0.0.2')).status).toBe(400)
+    expect(mockComplete).not.toHaveBeenCalled()
+  })
+
+  it('hides upstream errors and reports incomplete palettes', async () => {
+    mockComplete.mockRejectedValueOnce(new Error('secret detail'))
+    const failed = await generate({ prompt: 'ocean' }, '10.0.0.3')
+    expect(failed.status).toBe(500)
+    expect(await failed.text()).not.toContain('secret detail')
+
+    reply(JSON.stringify({ ...palette, alert: { name: 'Red' } }))
+    expect((await generate({ prompt: 'ocean' }, '10.0.0.3')).status).toBe(500)
+  })
+
+  it('returns 504 on timeout', async () => {
+    mockComplete.mockRejectedValueOnce(Object.assign(new Error('timeout'), { name: 'RequestTimeoutError' }))
+    expect((await generate({ prompt: 'ocean' }, '10.0.0.4')).status).toBe(504)
+  })
+
+  it('limits requests per IP address', async () => {
+    reply(JSON.stringify(palette))
+    const statuses: number[] = []
+    for (let i = 0; i < 11; i++) statuses.push((await generate({ prompt: 'ocean' }, '10.0.0.5')).status)
+    expect(statuses).toContain(429)
+    expect((await generate({ prompt: 'ocean' }, '10.0.0.6')).status).toBe(200)
+  })
+
+  it('leaves tracking to the app when the request comes from it', async () => {
+    reply(JSON.stringify(palette))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('1'))
+    const trackedEnv = { ...env, MIXPANEL_TOKEN: 'test' }
+    await generate({ prompt: 'ocean', origin: 'APP' }, '10.0.0.7', trackedEnv)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await generate({ prompt: 'ocean' }, '10.0.0.7', trackedEnv)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    fetchSpy.mockRestore()
   })
 })
 

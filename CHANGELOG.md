@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`POST /generate-colors-from-prompts`**: the response has a `usage` field with the tokens consumed (`promptTokens`, `completionTokens`). The five colors are unchanged
+- **`POST /generate-colors-from-prompts`**: limited to 10 requests per minute and per IP address (`429` beyond), prompts limited to 2,000 characters, and a 30-second timeout (`504`)
+- `MISTRAL_AGENT_ID` variable: the agent can be changed without touching the code
+
+### Changed
+
+- **`POST /generate-colors-from-prompts`**: errors no longer expose the message returned by Mistral AI
+
 ## [1.1.1] - 2026-11-16
 
 ### Added

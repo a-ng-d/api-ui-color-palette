@@ -547,6 +547,16 @@ components:
         alert:
           $ref: '#/components/schemas/MistralColor'
 
+    MistralUsage:
+      type: object
+      description: Tokens consumed by the generation.
+      required: [promptTokens, completionTokens]
+      properties:
+        promptTokens:
+          type: integer
+        completionTokens:
+          type: integer
+
     # — Harmony ────────────────────────────────────────────────────────────────
 
     Channel:
@@ -965,6 +975,8 @@ paths:
       description: >
         Generate a 5-color semantic palette (primary, text, success, warning,
         alert) from a natural language description using the Mistral AI agent.
+        No account is required; requests are limited to 10 per minute and per
+        IP address.
       tags: [AI]
       requestBody:
         required: true
@@ -976,6 +988,7 @@ paths:
               properties:
                 prompt:
                   type: string
+                  maxLength: 2000
                   description: Natural language description of the desired palette.
                   example: A calm, professional SaaS dashboard with ocean tones
       responses:
@@ -984,15 +997,33 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MistralColorPalette'
+                allOf:
+                  - $ref: '#/components/schemas/MistralColorPalette'
+                  - type: object
+                    required: [usage]
+                    properties:
+                      usage:
+                        $ref: '#/components/schemas/MistralUsage'
         '400':
-          description: Missing prompt
+          description: Missing, invalid or too long prompt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: AI agent error or internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: The AI agent took too long to respond
           content:
             application/json:
               schema:

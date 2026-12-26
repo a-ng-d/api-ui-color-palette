@@ -1,5 +1,7 @@
 export interface Env {
   MISTRAL_API_KEY: string
+  MISTRAL_AGENT_ID: string
+  AI_RATE_LIMITER: RateLimit
   SUPABASE_URL: string
   SUPABASE_ANON_KEY: string
   SUPABASE_PALETTES_TABLE: string

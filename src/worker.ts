@@ -54,11 +54,18 @@ export default {
       '/get-palette': handleGetPalette,
       '/create-color-harmony': handleCreateColorHarmony,
       '/extract-dominant-colors': handleExtractDominantColors,
-      '/generate-colors-from-prompts': handleGenerateColorsFromPrompts,
       '/authenticate': handleAuthenticate,
       '/list-published-palettes': handleListPublishedPalettes,
       '/list-my-published-palettes': handleListMyPublishedPalettes,
       '/preview': handlePreviewPalette,
+    }
+
+    if (endpoint === '/generate-colors-from-prompts') {
+      // The plugins and the web app track their own events, according to the user consent
+      const isFromApp = (await peekJsonBody(request))?.origin === 'APP'
+      const response = await handleGenerateColorsFromPrompts(hctx)
+      if (!isFromApp) trackApiEvent(ctx, env, request, endpoint)
+      return response
     }
 
     if (endpoint && staticRoutes[endpoint]) {
