@@ -20,7 +20,7 @@ export interface MistralUsage {
   completionTokens: number
 }
 
-export const MISTRAL_TIMEOUT_MS = 30_000
+export const MISTRAL_TIMEOUT_MS = 60_000
 
 const ROLES = ['primary', 'text', 'success', 'warning', 'alert'] as const
 
