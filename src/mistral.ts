@@ -49,7 +49,6 @@ export const parsePalette = (rawText: string): MistralColorPalette => {
 
 const isRefused = (error: unknown): boolean => (error as { statusCode?: number } | null)?.statusCode === 400
 
-// Hidden reasoning depends on the model, not on the palette: it is not reported as consumed
 const getReasoningTokens = (usage: Record<string, unknown> | undefined): number => {
   const details = (usage?.completion_tokens_details ?? usage?.completionTokensDetails) as Record<string, unknown> | undefined
   const tokens = Number(details?.reasoning_tokens ?? details?.reasoningTokens ?? 0)
@@ -80,8 +79,7 @@ export const generateColorsFromPrompt = async (
 
   let result: Awaited<ReturnType<typeof complete>> | undefined
 
-  // Models do not accept the same levels, and refuse the others with a 400:
-  // use the lowest one that the model of the agent supports
+  // Each model accepts different levels and refuses the others with a 400
   for (const reasoningEffort of ['none', 'low']) {
     try {
       result = await complete(reasoningEffort)

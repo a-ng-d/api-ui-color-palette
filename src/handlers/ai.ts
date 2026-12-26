@@ -18,7 +18,6 @@ export const handleGenerateColorsFromPrompts = async ({ request, env, corsHeader
   if (typeof prompt !== 'string' || prompt.trim() === '') return fail(400, 'Missing "prompt" field')
   if (prompt.length > MAX_PROMPT_LENGTH) return fail(400, `"prompt" must not exceed ${MAX_PROMPT_LENGTH} characters`)
 
-  // No account is required, so requests are limited per IP address
   const { success } = await env.AI_RATE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'unknown' })
   if (!success) return fail(429, 'Too many requests, please retry in a minute', { 'Retry-After': '60' })
 

@@ -61,7 +61,6 @@ export default {
     }
 
     if (endpoint === '/generate-colors-from-prompts') {
-      // The plugins and the web app track their own events, according to the user consent
       const isFromApp = (await peekJsonBody(request))?.origin === 'APP'
       const response = await handleGenerateColorsFromPrompts(hctx)
       if (!isFromApp) trackApiEvent(ctx, env, request, endpoint)

@@ -16,7 +16,6 @@ AUTH_URL = "https://auth.ui-color-palette.com"
 MISTRAL_AGENT_ID = "ag_019a9254590972e1af106aecc7a13cfe"
 # MIXPANEL_TOKEN: set via `wrangler secret put MIXPANEL_TOKEN`
 
-# AI generation is open without an account: 10 requests per minute and per IP address
 [[ratelimits]]
 name = "AI_RATE_LIMITER"
 namespace_id = "1001"
